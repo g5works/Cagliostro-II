@@ -1,0 +1,5 @@
+(sym_lib_table
+	(version 7)
+	(lib (name "New_Library") (type "KiCad") (uri "/Users/aryant/Documents/Projects/Camera Projects/UltraSLT/New_Library.kicad_sym") (options "") (descr ""))
+	(lib (name "Drivers") (type "KiCad") (uri "/Users/aryant/Documents/Projects/Camera Projects/UltraSLT/Drivers.kicad_sym") (options "") (descr ""))
+)

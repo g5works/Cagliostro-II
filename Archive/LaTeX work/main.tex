@@ -1,0 +1,105 @@
+\documentclass{article}
+
+\usepackage[margin=1in]{geometry}
+
+\begin{document}
+	
+\title{CCD Drive Circuitry for the ICX493AQA}
+\author{Aryan Tadepalli}
+\maketitle
+	
+\section{Sensor Information}	
+
+The sensor chosen is an ICX493AQA sensor. This sensor was chosen as it is a very common part, used in many cameras such as the Sony A100 \& A200, Nikon D80, and more. As such, this part is readily available and repurposeable, as it is a through hole component.
+
+The sensor is of APS-C size, with dimensions of 26.10mm by 18.42mm. This sensor is a dual output sensor, meaning that the sensor is made of two composite CCDs. In this case, the first composite CCD outputs only the Luma (G1/G2), and the other outputs the chroma (R/B). This results in both CCDs being the same physical size as the entire array. 
+
+ 
+\section{Driving}
+
+\subsection {Horizontal driving}
+
+To drive the horizontal CCD, there are four input pins, and one output pin. The first two input pins are $H_{\Phi 1}$ and $H_{\Phi 2}$. These two gates control the charge transfer through the CCD. The third pin is $H_{\Phi LH}$, which controls which charge packets make it to the reading subsection. The final stage, $\Phi RG$, resets the reader before the next pixel is clocked in. The output pin has the pixel data that is currently in the reading subsection.
+
+Driving CCDs is a big pain, as the horizontal drive gates end up being really large capacitive loads. For example, the capacitances involved in the horizontal gates of a similar CCD (ICX413AQ) are given below.
+
+\begin{figure}[h]
+\begin{center}
+\begin{tabular}{|l|c|c|c|}
+\hline
+\textbf{Description}                       &  \textbf{Symbol} &   \textbf{Value} &   \textbf{Unit}\\ \hline
+Capacitance between $H_{\Phi 1}$ and GND   &  $C_{H\Phi 1}$   &   18             &   pF\\ \hline
+Capacitance between $H_{\Phi 2}$ and GND   &  $C_{H\Phi 2}$   &   27             &   pF\\ \hline 
+Capacitance between $H_{\Phi LH}$ and GND  &  $C_{H\Phi LH}$  &   8              &   pF\\ \hline
+Capacitance between $\Phi RG$ and GND      &  $C_{\Phi RG}$   &   5              &   pF \\ \hline
+
+\end{tabular}
+\caption{Table of HCCD capacitances}
+\end{center}
+\end{figure}
+
+It's very obvious that the last two phases, which are not necessarily CCD phases, but are reader phases, are minuscule when compared to the other two. Unlike the vertical clocks, which will be discussed later, these have relatively negligible series resistances. Therefore, we need to be putting some resistance on there to make sure we don't blow up the CCD's gate capacitor. 
+
+We also need to choose these resistances to respect the rise times needed by the sensor's various input clocks. For the horizontal CCDs, the clock timings are below.
+
+\begin{figure}[h]
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+\hline
+\textbf{Pin} & \textbf{Rise Time} & \textbf{Unit} \\ \hline
+$H_{\Phi 1}$, $H_{\Phi LH}$ & 3 & ns \\ \hline
+$\Phi RG$ & 2 & ns \\ \hline
+\end{tabular}
+\end{center}
+\caption{Rise times for HClocks.}
+\end{figure}
+
+The desired rise time for the shift register gates is 5ns. However, the transfer gate clock needs an identical clock pulse to $H_{\Phi 2}$. However, this clock needs a rise time of 3ns. Therefore, just driving everything with 3ns as a rise time would be more optimal for this use case. 
+
+The formula used to calculate this will depend on the time constant of an RC circuit, solving for the value of R, by making sure the rise time is about 3ns. This can be computed by the following formula
+
+$$ 
+	-\frac{t_{rise}}{C\left(\ln\left(1-\left(\frac{V_{f}}{V_{max}}\right)\right)-\ln\left(1-\left(\frac{V_{0}}{V_{max}}\right)\right)\right)}
+$$
+Where $V_{max}$ is the full voltage of the clock, $V_{0}$ is the 10\% voltage, and $V_{f}$ is the 90\% voltage.\\
+
+The needed resistance for $H_{\Phi 1}$ ends up being $\sim 75\Omega$, and the resistance for $H_{\Phi 2}$ ends up being $\sim 50\Omega$. The resistance to keep $H_{\Phi LH}$, which needs to be matched to the rise time of the horizontal gates, needs a resistance of $\sim 160 \Omega$. The resistance to match the rise time of 2ns for $\Phi RG$ is $\sim 180 \Omega$. This was computed using the same formula as above.\\\\
+However, RG needs to be edge-read via a coupling capacitor, which means that this computation is most likely invalid. Due to this, the resistor value will not be loaded into the schematic.
+
+\subsection {Vertical Driving}
+
+Vertically driving this CCD is much more of a challenge than horizontally driving it. The capacitances from before were high, sure, but these capacitances put those ones to shame. These lines and gates run across the entire device, and therefore, the entire imaging surface of this device is effectively a capacitor. However, this capacitance is still relatively small when compared to regular capacitors. The device's vertical clock drives also have a non-negligible resistance, which makes driving this both easier and more difficult. These values are provided in the next table.
+
+\begin{figure}[h]
+\begin{center}
+\begin{tabular}{|c|c|c|c|}
+
+\hline
+\textbf{Description} & \textbf{Symbol} & \textbf{Value} & \textbf{Unit} \\ \hline
+Capacitance from odd v-clocks & $V_{\Phi odd}$ & 18000 & pF \\ \hline
+Capacitance from even v-clocks & $V_{\Phi even}$ & 15000 & pF \\ \hline
+Resistance of all vertical drive clocks & $R_{V\Phi}$ & 18 & $\Omega$ \\ \hline 
+
+\end{tabular}
+\end{center}
+\caption{Capacitances of VClock gates.}
+\end{figure}
+
+This setup can be modeled as an RC circuit, with the voltage of the gate being the voltage across the capacitor. For this, you can just use the formula above, and just subtract the drive resistance from the final resistance to get the final ideal clock resistance.
+
+The desired rise times are as follows:
+\begin{figure}[h]
+\begin{center}
+\begin{tabular}{|c|c|c|}
+\hline
+
+\textbf{Description} & \textbf{Value} & \textbf{Units} \\ \hline
+Rise time of transfer voltage on $V_{\Phi odd}$ & 3	& $\mu s$ \\ \hline
+Rise time of transfer voltage on $V_{\Phi all}$ & 2 &	$\mu s$ \\ \hline
+
+\end{tabular}
+\end{center}
+\caption{Rise times for VClocks.}
+\end{figure}
+
+\end{document}
